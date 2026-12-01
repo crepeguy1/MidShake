@@ -58,6 +58,7 @@ class Interpreter:
             self.run(full_source)
         except Exception as exc:
             print("\n--- MidShake Error ---")
+            #print("On line" + ) #Print the line the error is on
             print(str(exc))
             print("----------------------\n")
             raise

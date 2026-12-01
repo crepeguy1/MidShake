@@ -12,3 +12,5 @@ Public DEFINE function withdraw WITH the variable input;
         PROCLAIM the string "Access denied";
     END IF;
 END FUNCTION;
+
+CALL withdraw with the number 8;

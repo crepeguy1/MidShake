@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 import time
+import stat
+
 from pathlib import Path
 
 
@@ -96,12 +98,19 @@ def numeric_output(output, label):
         raise RuntimeError(f"{label} produced non-numeric output:\n{output}") from error
 
 
+
 def compile_with_python(cpp_file, executable):
     source = SOURCE.read_text(encoding="utf-8")
     program = Parser(Tokenizer(source).tokenize()).parse()
     cpp_file.parent.mkdir(parents=True, exist_ok=True)
     cpp_file.write_text(CppCompiler().compile_program(program), encoding="utf-8")
+
+    # Make the generated C++ file read-only
+    cpp_file.chmod(stat.S_IREAD)
+
     compile_native(GPP, cpp_file, executable)
+
+
 
 
 def run_self_hosted(executable, source, work_dir, timeout=180):
