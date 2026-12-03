@@ -1,0 +1,65 @@
+^ Test 5: Maps & Word Frequency Counter (End-to-End Capstone Test)
+
+PROCLAIM the string "=== 1. Map Creation, Set & Lookup ===";
+LET the variable scores BE a new map;
+LET the variable person_ada BE the string "Ada";
+LET the variable person_alan BE the string "Alan";
+
+SET the key the value of person_ada IN the map scores TO the number 95;
+SET the key the value of person_alan IN the map scores TO the number 88;
+
+LET the variable ada_score BE the value of person_ada in scores;
+LET the variable alan_score BE the value of person_alan in scores;
+
+PROCLAIM the string "Ada's score (should be 95):";
+PROCLAIM the value of ada_score;
+PROCLAIM the string "Alan's score (should be 88):";
+PROCLAIM the value of alan_score;
+
+^ Update an existing key
+SET the key the value of person_ada IN the map scores TO the value of ada_score plus the number 5;
+LET the variable updated_ada BE the value of person_ada in scores;
+PROCLAIM the string "Ada's updated score (should be 100):";
+PROCLAIM the value of updated_ada;
+
+PROCLAIM the string "=== 2. Word Frequency Counter ===";
+LET the variable text BE the string "the cat and the dog and the bird";
+LET the variable space BE the string " ";
+LET the variable words BE the split of the value of text by the value of space;
+LET the variable total_words BE the size of the value of words;
+
+LET the variable counts BE a new map;
+LET the variable w_the BE the string "the";
+LET the variable w_cat BE the string "cat";
+LET the variable w_and BE the string "and";
+LET the variable w_dog BE the string "dog";
+LET the variable w_bird BE the string "bird";
+
+SET the key the value of w_the IN the map counts TO the number 0;
+SET the key the value of w_cat IN the map counts TO the number 0;
+SET the key the value of w_and IN the map counts TO the number 0;
+SET the key the value of w_dog IN the map counts TO the number 0;
+SET the key the value of w_bird IN the map counts TO the number 0;
+
+LET the variable i BE the number 0;
+WHILST the value of i IS less than the value of total_words DO
+    LET the variable current_word BE the item at position the value of i in the value of words;
+    LET the variable prev_count BE the value of current_word in counts;
+    LET the variable next_count BE the value of prev_count plus the number 1;
+    SET the key the value of current_word IN the map counts TO the value of next_count;
+    SET the variable i TO the value of i plus the number 1;
+END WHILST;
+
+PROCLAIM the string "Count of 'the' (should be 3):";
+LET the variable c_the BE the value of w_the in counts;
+PROCLAIM the value of c_the;
+
+PROCLAIM the string "Count of 'and' (should be 2):";
+LET the variable c_and BE the value of w_and in counts;
+PROCLAIM the value of c_and;
+
+PROCLAIM the string "Count of 'cat' (should be 1):";
+LET the variable c_cat BE the value of w_cat in counts;
+PROCLAIM the value of c_cat;
+
+TERMINATE the program;
