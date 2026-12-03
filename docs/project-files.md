@@ -182,7 +182,7 @@ These files provide syntax coloring/editor metadata; they do not implement parsi
 | `ide/atom/grammar.json` | Atom grammar for highlighting MidShake syntax. |
 | `ide/intellij/README.md` | Instructions for installing/configuring the IntelliJ-family syntax definition. |
 | `ide/intellij/Syntaxes/midshake.tmLanguage.json` | TextMate grammar used by the IntelliJ syntax package. |
-| `ide/intellij/Syntaxes/midshake.tmPreferences` | TextMate scope/editor preferences associated with the grammar. |
+| `../ide/intellij/Syntaxes/Midshake.tmTheme` | TextMate scope/editor preferences associated with the grammar. |
 | `ide/intellij/info.plist` | Bundle metadata for the IntelliJ/TextMate syntax definition. |
 | `ide/sublime/midshake.sublime-syntax` | Sublime Text syntax definition. |
 | `ide/vim/midshake.vim` | Vim syntax-highlighting rules. |

@@ -1,9 +1,14 @@
 {
+  "name": "MidShake",
   "scopeName": "source.midshake",
+  "fileTypes": ["mish", "ms"],
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },
     { "include": "#booleans" },
+    { "include": "#functionCalls" },
+    { "include": "#variableDeclarations" },
+    { "include": "#inquireStatements" },
     { "include": "#blockKeywords" },
     { "include": "#statementKeywords" },
     { "include": "#expressionPrefixes" },
@@ -21,7 +26,7 @@
           "match": "\\^.*$"
         },
         {
-          "name": "comment.line.hash.midshake",
+          "name": "comment.line.number-sign.midshake",
           "match": "#.*$"
         }
       ]
@@ -45,7 +50,43 @@
       "patterns": [
         {
           "name": "constant.language.boolean.midshake",
-          "match": "\\b(true|false)\\b"
+          "match": "(?i)\\b(true|false)\\b"
+        }
+      ]
+    },
+    "functionCalls": {
+      "patterns": [
+        {
+          "match": "\\b(CALL|DEFINE\\s+FUNCTION)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.midshake" },
+            "2": { "name": "entity.name.function.midshake" }
+          }
+        }
+      ]
+    },
+    "variableDeclarations": {
+      "patterns": [
+        {
+          "match": "\\b(LET)\\s+(the\\s+variable)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.midshake" },
+            "2": { "name": "support.type.midshake" },
+            "3": { "name": "variable.parameter.midshake" }
+          }
+        }
+      ]
+    },
+    "inquireStatements": {
+      "patterns": [
+        {
+          "match": "\\b(INQUIRE)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s+(for)\\s+(number|string|boolean)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.midshake" },
+            "2": { "name": "variable.parameter.midshake" },
+            "3": { "name": "keyword.operator.midshake" },
+            "4": { "name": "support.type.midshake" }
+          }
         }
       ]
     },
@@ -53,7 +94,7 @@
       "patterns": [
         {
           "name": "keyword.control.block.midshake",
-          "match": "\\b(IF|THEN|WHILST|DO|END\\s+IF|END\\s+WHILST|END\\s+FUNCTION|END\\s+FOR|DEFINE|FUNCTION|WITH|IMPORT|RETURN|TERMINATE|BREAK|CONTINUE)\\b"
+          "match": "\\b(IF|ELSE|THEN|WHILST|DO|END\\s+IF|END\\s+WHILST|END\\s+FUNCTION|END\\s+FOR|DEFINE|FUNCTION|WITH|IMPORT|RETURN|TERMINATE|BREAK|CONTINUE)\\b"
         }
       ]
     },
@@ -61,22 +102,26 @@
       "patterns": [
         {
           "name": "keyword.control.statement.midshake",
-          "match": "\\b(LET|BE|SET|TO|PROCLAIM|CALL|INQUIRE|FOR|IN)\\b"
+          "match": "\\b(LET|BE|SET|TO|PROCLAIM|CALL|INQUIRE|FOR|IN|GLOBAL|WRITE)\\b"
         }
       ]
     },
     "expressionPrefixes": {
       "patterns": [
         {
-          "name": "keyword.control.expression.midshake",
-          "match": "\\b(the\\s+(value\\s+of|variable|number|string|length\\s+of|trimmed|size\\s+of|item\\s+at|character\\s+at|substring\\s+of|append\\s+of|join\\s+of|split\\s+of|minimum\\s+of|maximum\\s+of|absolute\\s+of|round\\s+of|upper\\s+case\\s+of|lower\\s+case\\s+of|content\\s+of\\s+the\\s+file|RESPONSE|check\\s+if))\\b"
+          "name": "support.type.expression.midshake",
+          "match": "\\b(the\\s+(value\\s+of|variable|number|string|length\\s+of|trimmed|size\\s+of|item\\s+at|character\\s+at|substring\\s+of|append\\s+of|join\\s+of|split\\s+of|minimum\\s+of|maximum\\s+of|absolute\\s+of|round\\s+of|upper\\s+case\\s+of|lower\\s+case\\s+of|content\\s+of\\s+the\\s+file|check\\s+if))\\b"
+        },
+        {
+          "name": "constant.language.response.midshake",
+          "match": "\\b(the\\s+RESPONSE|RESPONSE)\\b"
         }
       ]
     },
     "builtinFunctions": {
       "patterns": [
         {
-          "name": "support.function.midshake",
+          "name": "support.function.builtin.midshake",
           "match": "\\b(startsWith|endsWith|isDigit|isLetter|isWhitespace|min|max|abs|round|toupper|tolower|length|charAt|substring|split|join|trim|size|append|getItem|mapSet|mapGet|readFile)\\b"
         }
       ]
@@ -116,8 +161,12 @@
     "variables": {
       "patterns": [
         {
-          "name": "variable.other.midshake",
+          "name": "support.type.midshake",
           "match": "\\b(variable|value|number|string|key|map|list)\\b"
+        },
+        {
+          "name": "variable.other.midshake",
+          "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b"
         }
       ]
     },

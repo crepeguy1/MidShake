@@ -459,6 +459,7 @@ def main():
     ):
         raise RuntimeError("Interpreter uncaught throw did not produce the expected diagnostic.")
 
+
     print("Bootstrap verified: generations, parser, scope, stdlib, classes, module privacy, and exceptions passed.")
     print(f"Artifacts: {BUILD_DIR}")
 
