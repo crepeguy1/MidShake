@@ -21,16 +21,16 @@ Usage:
 
 from midshake_ast import (
     # Expressions
-    Expression, Number, String, Variable, Binary, Response, Boolean,
+    Expression, Number, String, Variable, MemberAccess, NewInstance, Binary, Response, Boolean,
     ListLiteral, MapLiteral, ListGet, MapGet, ListAppend, ListLength,
     StringLength, Substring, CharAt, StringSplit, StringTrim, StringJoin,
     StringReplace, StringToUpper, StringToLower,
     StringStartsWith, StringEndsWith, StringIsDigit, StringIsLetter, StringIsWhitespace,
     MathMin, MathMax, MathAbs, MathRound,
-    FileReadExpression,
+    FileReadExpression, Public, Private, Protected,
     # Statements
     Statement, Let, Set, GlobalSet, Proclaim, Inquire,
-    If, While, ForIn, Break, Continue, Terminate,
+    If, While, TryCatch, Throw, ForIn, Break, Continue, Terminate,
     FunctionDef, Call, Return,
     MapSet, FileWriteStatement, Import,
     # Program structure
@@ -236,6 +236,10 @@ class SemanticAnalyzer:
             self._analyze_if(stmt)
         elif isinstance(stmt, While):
             self._analyze_while(stmt)
+        elif isinstance(stmt, TryCatch):
+            self._analyze_try_catch(stmt)
+        elif isinstance(stmt, Throw):
+            self._analyze_expression(stmt.value)
         elif isinstance(stmt, ForIn):
             self._analyze_for_in(stmt)
         elif isinstance(stmt, Break):
@@ -376,6 +380,18 @@ class SemanticAnalyzer:
             self._analyze_statement(body_stmt)
         self.scope_stack.pop()
 
+    def _analyze_try_catch(self, stmt):
+        self.scope_stack.append(Scope("block", self.scope_stack[-1]))
+        for body_stmt in stmt.body:
+            self._analyze_statement(body_stmt)
+        self.scope_stack.pop()
+
+        self.scope_stack.append(Scope("block", self.scope_stack[-1]))
+        self.scope_stack[-1].declare(stmt.name, "Any", "catch_variable")
+        for catch_stmt in stmt.catch_body:
+            self._analyze_statement(catch_stmt)
+        self.scope_stack.pop()
+
     def _analyze_for_in(self, stmt: ForIn):
         """Analyze FOR-IN statement: loop variable + list expression + body."""
         # Analyze the list expression
@@ -438,15 +454,23 @@ class SemanticAnalyzer:
 
     def _analyze_call(self, stmt: Call):
         """Analyze CALL statement: function must be defined."""
+        if "." in stmt.name:
+            for arg in stmt.args:
+                self._analyze_expression(arg)
+            return
+
         # Check if function is defined
         symbol = self.scope_stack[-1].lookup_function(stmt.name)
         if symbol is None:
             # Check if it's a known stdlib function (including self-hosted compiler helpers)
             stdlib_funcs = {
+                "println", "greet", "add_and_print", "repeat",
+                "min", "max", "abs", "round", "toupper", "tolower",
                 "trim", "uppercase", "lowercase", "length", "substring",
                 "split", "join", "replace", "append", "minimum", "maximum",
                 "absolute", "rounded", "starts_with", "ends_with",
                 "is_digit", "is_letter", "is_whitespace",
+                "readFile", "charAt", "size", "getItem", "mapSet", "mapGet", "indexOf",
                 "read_file", "write_file",
                 # Self-hosted compiler helpers (from stdlib.mish)
                 "startsWith", "endsWith", "isDigit", "isLetter", "isWhitespace",
@@ -516,6 +540,10 @@ class SemanticAnalyzer:
             pass  # Literal, always valid
         elif isinstance(expr, Variable):
             self._analyze_variable(expr)
+        elif isinstance(expr, MemberAccess):
+            self._analyze_expression(expr.target)
+        elif isinstance(expr, NewInstance):
+            pass
         elif isinstance(expr, Response):
             pass  # Built-in special variable
         elif isinstance(expr, Binary):

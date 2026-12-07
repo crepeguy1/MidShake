@@ -1,0 +1,30 @@
+^ Test 1A: Iterative Fibonacci in MidShake
+
+DEFINE function fib_iterative WITH the variable n;
+    IF the value of n IS less than the number 2 THEN
+        PROCLAIM the value of n;
+    ELSE
+        LET the variable a BE the number 0;
+        LET the variable b BE the number 1;
+        LET the variable i BE the number 2;
+        LET the variable temp BE the number 0;
+
+        WHILST the value of i IS less than the value of n DO
+            SET the variable temp TO the value of a plus the value of b;
+            SET the variable a TO the value of b;
+            SET the variable b TO the value of temp;
+            SET the variable i TO the value of i plus the number 1;
+        END WHILST;
+
+        LET the variable result BE the value of a plus the value of b;
+        PROCLAIM the value of result;
+    END IF;
+END FUNCTION;
+
+PROCLAIM the string "Fibonacci of 10 (should be 55):";
+CALL fib_iterative WITH the number 10;
+
+PROCLAIM the string "Fibonacci of 20 (should be 6765):";
+CALL fib_iterative WITH the number 20;
+
+TERMINATE the program;

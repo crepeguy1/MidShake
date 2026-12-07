@@ -1,5 +1,22 @@
-from dataclasses import dataclass
-from typing import List, Optional
+from dataclasses import dataclass, field
+from typing import List, Optional, Union
+
+@dataclass
+class Public:
+    pass
+
+
+@dataclass
+class Private:
+    pass
+
+
+@dataclass
+class Protected:
+    pass
+
+
+Visibility = Union[Public, Private, Protected]
 
 
 # -----------------------------
@@ -24,6 +41,18 @@ class String(Expression):
 @dataclass
 class Variable(Expression):
     name: str
+
+
+@dataclass
+class MemberAccess(Expression):
+    target: Expression
+    name: str
+
+
+@dataclass
+class NewInstance(Expression):
+    class_name: str
+    args: List[Expression] = field(default_factory=list)
 
 
 @dataclass
@@ -221,6 +250,7 @@ class Statement:
 class Let(Statement):
     name: str
     value: Expression
+    visibility: Visibility = field(default_factory=Public)
 
 
 @dataclass
@@ -228,6 +258,12 @@ class Set(Statement):
     name: str
     value: Expression
 
+
+@dataclass
+class MemberSet(Statement):
+    target: Expression
+    name: str
+    value: Expression
 
 @dataclass
 class Proclaim(Statement):
@@ -251,6 +287,18 @@ class If(Statement):
 class While(Statement):
     expr: Expression
     body: List[Statement]
+
+
+@dataclass
+class TryCatch(Statement):
+    body: List[Statement]
+    name: str
+    catch_body: List[Statement]
+
+
+@dataclass
+class Throw(Statement):
+    value: Expression
 
 
 @dataclass
@@ -326,6 +374,17 @@ class FunctionDef(Statement):
     name: str
     param_names: List[str]
     body: List[Statement]
+    visibility: Visibility = field(default_factory=Public)
+    owner_class: Optional[str] = field(default=None, repr=False)
+
+
+@dataclass
+class ClassDef(Statement):
+    name: str
+    base_name: Optional[str]
+    members: List[Statement]
+    visibility: Visibility = field(default_factory=Public)
+
 
 
 @dataclass
@@ -350,8 +409,15 @@ class Return:
 class Section:
     name: str
     body: List[Statement]
-
+    visibility: Visibility = field(default_factory=Public)  
 
 @dataclass
 class Program:
     sections: List[Section]
+
+# -----------------------------
+# Encapsulation
+# -----------------------------
+
+
+

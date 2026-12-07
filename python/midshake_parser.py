@@ -5,7 +5,8 @@ from midshake_ast import (
     Let, Set, Proclaim, If, While, Terminate,
     Variable, Binary, Inquire, Response,
     Call, FunctionDef, Return, FileWriteStatement, Import,
-    Break, Continue, ForIn, MapSet, GlobalSet
+    Break, Continue, ForIn, MapSet, GlobalSet, Public, Private, Protected,
+    ClassDef, MemberAccess, MemberSet, TryCatch, Throw
 )
 
 
@@ -13,6 +14,7 @@ class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
         self.pos = 0
+        self.class_stack = []
 
     # -----------------------------
     # BASIC TOKEN HELPERS
@@ -42,7 +44,7 @@ class Parser:
     # -----------------------------
     # FUNCTION PARSER
     # -----------------------------
-    def parse_function(self, func_name, param_names, line_no):
+    def parse_function(self, func_name, param_names, line_no, visibility=None, owner_class=None):
         body = []
         self.advance()  # move past FUNC_DEF
 
@@ -50,7 +52,6 @@ class Parser:
             stmt = self.parse_statement()
             if stmt is not None:
                 body.append(stmt)
-            # self.advance() might be the cause of the problem
 
         if not self.current():
             raise ValueError(
@@ -59,7 +60,43 @@ class Parser:
             )
 
         self.advance()  # consume END_FUNC
-        return FunctionDef(func_name, param_names, body)
+        vis = visibility if visibility is not None else (Private() if owner_class else Public())
+        return FunctionDef(func_name, param_names, body, visibility=vis, owner_class=owner_class)
+
+    def parse_class(self, name, base_name, line_no, visibility=None):
+        members = []
+        self.class_stack.append(name)
+        self.advance()  # move past CLASS_DEF
+
+        while self.current() and self.current().type != "END_CLASS":
+            tok = self.current()
+            if tok.type == "FUNC_DEF":
+                func_name, param_names = tok.value
+                members.append(self.parse_function(
+                    func_name, param_names, tok.line_no, tok.visibility, owner_class=name
+                ))
+                continue
+            if tok.type == "LET":
+                member = self.parse_statement()
+                if member.visibility is None:
+                    member.visibility = Private()
+                members.append(member)
+                continue
+            raise ValueError(
+                f"MidShake Syntax Error (line {tok.line_no}):\n"
+                f"  Classes may contain only field declarations and function definitions."
+            )
+
+        if not self.current():
+            raise ValueError(
+                f"MidShake Syntax Error (line {line_no}):\n"
+                f"  Missing 'END CLASS' for class '{name}'."
+            )
+
+        self.advance()  # consume END_CLASS
+        self.class_stack.pop()
+        vis = visibility if visibility is not None else Public()
+        return ClassDef(name, base_name, members, visibility=vis)
 
     # -----------------------------
     # STATEMENTS
@@ -69,16 +106,39 @@ class Parser:
         if tok is None:
             return None
 
+        # Access modifiers apply only to declarations.
+        if tok.visibility is not None and tok.type not in ("LET", "FUNC_DEF", "CLASS_DEF"):
+            modifier = type(tok.visibility).__name__
+            raise ValueError(
+                f"MidShake Syntax Error (line {tok.line_no}):\n"
+                f"  '{modifier}' cannot be used before '{tok.type}'."
+            )
+        if isinstance(tok.visibility, Protected) and not self.class_stack:
+            raise ValueError(
+                f"MidShake Syntax Error (line {tok.line_no}):\n"
+                f"  'Protected' can only be used for class members."
+            )
+
         # LET
         if tok.type == "LET":
             name, expr = tok.value
+            vis = tok.visibility if tok.visibility is not None else (
+                Private() if self.class_stack else Public()
+            )
             self.advance()
-            return Let(name, expr)
+            return Let(name, expr, visibility=vis)
 
         # SET
         if tok.type == "SET":
             name, expr = tok.value
             self.advance()
+            if "." in name:
+                target_name, member_name = name.rsplit(".", 1)
+                target_parts = target_name.split(".")
+                target = Variable(target_parts[0])
+                for part in target_parts[1:]:
+                    target = MemberAccess(target, part)
+                return MemberSet(target, member_name, expr)
             return Set(name, expr)
 
         # GLOBAL SET
@@ -102,6 +162,10 @@ class Parser:
             expr = tok.value
             return self.parse_while(expr, tok.line_no)
 
+        # TRY / CATCH
+        if tok.type == "TRY":
+            return self.parse_try_catch(tok.line_no)
+
         # INQUIRE
         if tok.type == "INQUIRE":
             expected_type, question = tok.value
@@ -111,7 +175,12 @@ class Parser:
         # FUNCTION DEF
         if tok.type == "FUNC_DEF":
             func_name, param_names = tok.value
-            return self.parse_function(func_name, param_names, tok.line_no)
+            return self.parse_function(func_name, param_names, tok.line_no, tok.visibility)
+
+        # CLASS DEF
+        if tok.type == "CLASS_DEF":
+            name, base_name = tok.value
+            return self.parse_class(name, base_name, tok.line_no, tok.visibility)
 
         # CALL
         if tok.type == "CALL":
@@ -135,6 +204,12 @@ class Parser:
             expr = tok.value
             self.advance()
             return Return(expr)
+
+        # THROW
+        if tok.type == "THROW":
+            expr = tok.value
+            self.advance()
+            return Throw(expr)
 
         # TERMINATE
         if tok.type == "TERMINATE":
@@ -160,13 +235,14 @@ class Parser:
         if tok.type == "MAP_SET":
             map_name, key_expr, value_expr = tok.value
             self.advance()
-            from midshake_ast import Variable
             return MapSet(Variable(map_name), key_expr, value_expr)
 
         raise ValueError(
             f"MidShake Syntax Error (line {tok.line_no}):\n"
             f"  Unexpected token '{tok.type}'."
         )
+
+    
 
     # -----------------------------
     # IF / ELSE / END IF
@@ -220,6 +296,38 @@ class Parser:
 
         self.advance()  # consume END_WHILST
         return While(expr, body)
+
+    def parse_try_catch(self, line_no):
+        body = []
+        catch_body = []
+        self.advance()  # move past TRY
+
+        while self.current() and self.current().type not in ("CATCH", "END_TRY"):
+            stmt = self.parse_statement()
+            if stmt is not None:
+                body.append(stmt)
+
+        if not self.current() or self.current().type != "CATCH":
+            raise ValueError(
+                f"MidShake Syntax Error (around line {line_no}):\n"
+                f"  TRY block requires a CATCH clause."
+            )
+        catch_name = self.current().value
+        self.advance()  # consume CATCH
+
+        while self.current() and self.current().type != "END_TRY":
+            stmt = self.parse_statement()
+            if stmt is not None:
+                catch_body.append(stmt)
+
+        if not self.current() or self.current().type != "END_TRY":
+            raise ValueError(
+                f"MidShake Syntax Error (around line {line_no}):\n"
+                f"  TRY block was never closed with 'END TRY'."
+            )
+
+        self.advance()  # consume END_TRY
+        return TryCatch(body, catch_name, catch_body)
 
     # -----------------------------
     # FOR ... IN ... DO / END FOR

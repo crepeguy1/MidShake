@@ -1,0 +1,34 @@
+^ Test 6: Edge Cases & Negative Boundary Tests
+
+PROCLAIM the string "=== 1. Zero-Iteration Loop (should print nothing between markers) ===";
+PROCLAIM the string "[START LOOP]";
+LET the variable zero BE the number 0;
+WHILST the value of zero IS less than the number 0 DO
+    PROCLAIM the string "ERROR: This loop body should NEVER execute!";
+END WHILST;
+PROCLAIM the string "[END LOOP]";
+
+PROCLAIM the string "=== 2. Negative Arithmetic & Boundary Comparisons ===";
+LET the variable neg BE the number 10 minus the number 25;
+PROCLAIM the string "10 - 25 (should be -15):";
+PROCLAIM the value of neg;
+
+IF the value of neg IS less than the number 0 THEN
+    PROCLAIM the string "Correctly detected negative number < 0";
+ELSE
+    PROCLAIM the string "ERROR: Failed negative comparison";
+END IF;
+
+PROCLAIM the string "=== 3. Empty String Length ===";
+LET the variable empty BE the string "";
+LET the variable elen BE the length of the value of empty;
+PROCLAIM the string "Length of empty string (should be 0):";
+PROCLAIM the value of elen;
+
+PROCLAIM the string "=== 4. Division by Zero Behavior ===";
+LET the variable ten BE the number 10;
+LET the variable divzero BE the value of ten divided the value of zero;
+PROCLAIM the string "10 / 0 result:";
+PROCLAIM the value of divzero;
+
+TERMINATE the program;

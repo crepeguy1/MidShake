@@ -1,0 +1,54 @@
+^ Test 4: Built-in Math, Strings, Lists, and File I/O
+
+PROCLAIM the string "=== 1. Math Expressions ===";
+LET the variable m1 BE the minimum of the number 42 and the number 17;
+LET the variable m2 BE the maximum of the number 42 and the number 17;
+LET the variable m3 BE the absolute value of the number -99;
+LET the variable m4 BE the rounded value of the number 3.7;
+
+PROCLAIM the value of m1;
+PROCLAIM the value of m2;
+PROCLAIM the value of m3;
+PROCLAIM the value of m4;
+
+PROCLAIM the string "=== 2. String Manipulation ===";
+LET the variable raw BE the string "  MidShake Language  ";
+LET the variable clean BE the trimmed the value of raw;
+LET the variable loud BE the uppercase of the value of clean;
+LET the variable len BE the length of the value of clean;
+LET the variable first_char BE the character at the number 0 in the value of clean;
+
+PROCLAIM the value of clean;
+PROCLAIM the value of loud;
+PROCLAIM the value of len;
+PROCLAIM the value of first_char;
+
+PROCLAIM the string "=== 3. Lists: Split, Indexing, Append & Join ===";
+LET the variable csv BE the string "apple,banana,cherry";
+LET the variable comma BE the string ",";
+LET the variable pipe BE the string " | ";
+LET the variable new_fruit BE the string "dragonfruit";
+
+LET the variable fruits BE the split of the value of csv by the value of comma;
+LET the variable count BE the size of the value of fruits;
+PROCLAIM the string "Initial list size (should be 3):";
+PROCLAIM the value of count;
+
+LET the variable second BE the item at position the number 1 in the value of fruits;
+PROCLAIM the string "Item at index 1 (should be banana):";
+PROCLAIM the value of second;
+
+SET the variable fruits TO the append of the value of new_fruit to the value of fruits;
+LET the variable new_count BE the size of the value of fruits;
+PROCLAIM the string "Size after append (should be 4):";
+PROCLAIM the value of new_count;
+
+LET the variable joined BE the join of the value of fruits with the value of pipe;
+PROCLAIM the value of joined;
+
+PROCLAIM the string "=== 4. Reading output.txt from earlier ===";
+LET the variable filepath BE the string "output.txt";
+LET the variable file_text BE the content of the file the value of filepath;
+PROCLAIM the value of file_text;
+
+TERMINATE the program;

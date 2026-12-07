@@ -1,0 +1,36 @@
+^ Test 3: Variable Scoping, Shadowing, and Stdlib Calls
+
+LET the variable global_x BE the number 100;
+LET the variable shared_counter BE the number 0;
+
+DEFINE function test_shadowing WITH the variable param;
+    ^ 1. Should read the parameter (50)
+    PROCLAIM the string "Param inside function (should be 50):";
+    PROCLAIM the value of param;
+
+    ^ 2. Create a local variable with the SAME name as global_x (shadowing)
+    LET the variable global_x BE the number 999;
+    PROCLAIM the string "Shadowed local global_x (should be 999):";
+    PROCLAIM the value of global_x;
+
+    ^ 3. Modify an outer variable using SET (without LET)
+    SET the variable shared_counter TO the value of shared_counter plus the number 1;
+END FUNCTION;
+
+PROCLAIM the string "Before function - global_x (should be 100):";
+PROCLAIM the value of global_x;
+
+CALL test_shadowing WITH the number 50;
+CALL test_shadowing WITH the number 50;
+
+PROCLAIM the string "After function - global_x (should still be 100):";
+PROCLAIM the value of global_x;
+
+PROCLAIM the string "After 2 calls - shared_counter (should be 2):";
+PROCLAIM the value of shared_counter;
+
+^ 4. Test standard library helper calls
+PROCLAIM the string "Testing stdlib repeat:";
+CALL repeat WITH the number 3, the string "MidShake rocks!";
+
+TERMINATE the program;

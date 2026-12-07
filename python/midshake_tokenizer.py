@@ -2,17 +2,21 @@
 
 import re
 
-from midshake_ast import Number, String, Variable, Binary, Response
+from midshake_ast import (
+    Number, String, Variable, Binary, Response,
+    Public, Private, Protected, Import, MemberAccess, NewInstance
+)
 
 
 class Token:
-    def __init__(self, type_, value=None, line_no=None):
+    def __init__(self, type_, value=None, line_no=None, visibility=None):
         self.type = type_
         self.value = value
         self.line_no = line_no
+        self.visibility = visibility
 
     def __repr__(self):
-        return f"Token({self.type}, {self.value}, line={self.line_no})"
+        return f"Token({self.type}, {self.value}, line={self.line_no}, {self.visibility})"
 
 
 class Tokenizer:
@@ -47,10 +51,13 @@ class Tokenizer:
         i = 0
 
         standalone = {
+            "TRY",
+            "END TRY",
             "ELSE",
             "END IF",
             "END WHILST",
             "END FUNCTION",
+            "END CLASS",
             "END FOR",
             "TERMINATE the program",
             "BREAK",
@@ -107,13 +114,18 @@ class Tokenizer:
                         i += 1
                         continue
 
-                    # treat DEFINE function as standalone
-                    if possible.startswith("DEFINE function"):
+                    # Treat block headers as standalone statements.
+                    if possible.startswith((
+                        "DEFINE function", "Public DEFINE function", "Private DEFINE function",
+                        "Protected DEFINE function", "DEFINE class", "Public DEFINE class",
+                        "Private DEFINE class", "Protected DEFINE class",
+                    )):
                         statements.append((possible, start_line))
                         current = []
                         start_line = line_no
                         i += 1
                         continue
+
 
                     # treat FOR ... DO header like WHILST ... DO header
                     if possible.startswith("FOR the variable") and " DO" in possible:
@@ -134,11 +146,13 @@ class Tokenizer:
                     # Check if the accumulated text starts a new statement type
                     # that should be separated from the previous line
                     stmt_keywords = [
+                        "Public", "Private", "Protected",
                         "PROCLAIM", "LET the variable", "SET the variable", "GLOBAL SET the variable",
                         "CALL", "IF the value of", "WHILST the value of",
-                        "INQUIRE", "RETURN", "DEFINE function",
-                        "the string", "the number",
+                        "INQUIRE", "RETURN", "THROW", "CATCH the variable", "DEFINE function",
+                        "the string", "the number", "IMPORT"
                     ]
+
                     is_new_stmt = False
                     for kw in stmt_keywords:
                         if possible.startswith(kw):
@@ -201,19 +215,32 @@ class Tokenizer:
     # STATEMENT TOKENIZATION
     # ------------------------------------------------------------
     def tokenize_line(self, line: str, line_no: int):
-        # Strip leading/trailing whitespace so indented lines inside functions work
         line = line.strip()
 
         # caret comments
         if line.startswith("^"):
             return None
 
+        # 1. Strip an access modifier prefix if present.
+        visibility = None
+        for modifier, visibility_type in (
+            ("Public", Public), ("Private", Private), ("Protected", Protected)
+        ):
+            if line.startswith(modifier + " "):
+                visibility = visibility_type()
+                line = line[len(modifier):].strip()
+                break
+
+        # 2. Helper so you don't have to touch all your existing return statements!
+        def make_token(type_, value=None):
+            return Token(type_, value, line_no, visibility=visibility)
+
         # LET
         if line.startswith("LET the variable"):
             name = self.extract_between(line, "variable", "BE", line_no).strip()
             value_text = self.extract_after(line, "BE", line_no).strip()
             expr = self.parse_expression(value_text, line_no)
-            return Token("LET", (name, expr), line_no)
+            return make_token("LET", (name, expr))
 
         # GLOBAL SET — allows functions to modify global variables (enables recursion with shared state)
         if line.startswith("GLOBAL SET the variable"):
@@ -258,6 +285,32 @@ class Tokenizer:
         # END WHILST
         if line.startswith("END WHILST"):
             return Token("END_WHILST", None, line_no)
+
+        # TRY / CATCH / END TRY
+        if line == "TRY":
+            return Token("TRY", None, line_no)
+
+        if line.startswith("CATCH the variable"):
+            name = line[len("CATCH the variable"):].strip().rstrip(";").strip()
+            if not name or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                raise ValueError(
+                    f"MidShake Syntax Error (line {line_no}):\n"
+                    f"  CATCH must declare a variable name."
+                )
+            return Token("CATCH", name, line_no)
+
+        if line.startswith("END TRY"):
+            return Token("END_TRY", None, line_no)
+
+        if line.startswith("THROW"):
+            value_text = self.extract_after(line, "THROW", line_no).strip()
+            if not value_text:
+                raise ValueError(
+                    f"MidShake Syntax Error (line {line_no}):\n"
+                    f"  THROW requires a value."
+                )
+            expr = self.parse_expression(value_text, line_no)
+            return Token("THROW", expr, line_no)
 
         # RETURN
         if line.startswith("RETURN"):
@@ -316,6 +369,27 @@ class Tokenizer:
                 return Token("MAP_SET", (map_name, key_expr, value_expr), line_no)
 
         # ------------------------------------------------------------
+        # CLASS DEFINITIONS
+        # ------------------------------------------------------------
+        if line.startswith("DEFINE class"):
+            declaration = line[len("DEFINE class"):].strip().rstrip(";")
+            if "EXTENDS" in declaration:
+                name, base_name = declaration.split("EXTENDS", 1)
+                name = name.strip()
+                base_name = base_name.strip()
+            else:
+                name, base_name = declaration, None
+            if not name or (base_name is not None and not base_name):
+                raise ValueError(
+                    f"MidShake Syntax Error (line {line_no}):\n"
+                    f"  A class declaration requires a class name and optional base class."
+                )
+            return make_token("CLASS_DEF", (name, base_name))
+
+        if line.strip() == "END CLASS":
+            return Token("END_CLASS", None, line_no)
+
+        # ------------------------------------------------------------
         # FUNCTION DEFINITIONS
         # ------------------------------------------------------------
         if line.startswith("DEFINE function"):
@@ -348,7 +422,7 @@ class Tokenizer:
             else:
                 func_name = rest.strip().rstrip(";")
 
-            return Token("FUNC_DEF", (func_name, param_names), line_no)
+            return make_token("FUNC_DEF", (func_name, param_names))
 
         if line.strip() == "END FUNCTION":
             return Token("END_FUNC", None, line_no)
@@ -628,6 +702,31 @@ class ExpressionParser:
         if self.text[self.pos:].startswith("the answer"):
             self.pos += len("the answer")
             return Response()
+
+        if self.text[self.pos:].startswith("the new "):
+            self.pos += len("the new ")
+            start = self.pos
+            while not self.is_at_end() and (self.current_char().isalnum() or self.current_char() == "_"):
+                self.pos += 1
+            class_name = self.text[start:self.pos]
+            if not class_name:
+                raise ValueError(
+                    f"MidShake Syntax Error (line {self.line_no}):\n"
+                    f"  Expected a class name after 'the new'."
+                )
+            self.skip_whitespace()
+            args = []
+            if self.text[self.pos:].startswith("WITH"):
+                self.pos += len("WITH")
+                self.skip_whitespace()
+                while True:
+                    args.append(self.parse_comparison())
+                    self.skip_whitespace()
+                    if self.current_char() != ",":
+                        break
+                    self.pos += 1
+                    self.skip_whitespace()
+            return NewInstance(class_name, args)
 
 
         # FILE READ: the content of the file "path" or the content of the file the value of VAR
@@ -1233,7 +1332,7 @@ class ExpressionParser:
                 f"MidShake Syntax Error (line {self.line_no}):\n"
                 f"  Expected a variable name."
             )
-        return Variable(name)
+        return self.parse_member_expression(name)
 
     def parse_variable_phrase(self):
         if self.text[self.pos:].startswith("the value of"):
@@ -1266,7 +1365,17 @@ class ExpressionParser:
                 f"MidShake Syntax Error (line {self.line_no}):\n"
                 f"  Expected a variable name."
             )
-        return Variable(name)
+        return self.parse_member_expression(name)
+
+    @staticmethod
+    def parse_member_expression(name):
+        parts = [part.strip() for part in name.split(".")]
+        if any(not part for part in parts):
+            raise ValueError(f"Invalid member reference '{name}'.")
+        expression = Variable(parts[0])
+        for part in parts[1:]:
+            expression = MemberAccess(expression, part)
+        return expression
 
     def parse_number_literal(self):
         start = self.pos

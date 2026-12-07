@@ -1,0 +1,51 @@
+^ Test 2: FizzBuzz & Comparison/Division Check (1 to 15)
+
+DEFINE function is_divisible WITH the variable num AND the variable divisor;
+    ^ Since MidShake numbers are doubles, check divisibility via subtraction loop
+    LET the variable rem BE the value of num;
+    WHILST the value of rem IS greater than the value of divisor DO
+        SET the variable rem TO the value of rem minus the value of divisor;
+    END WHILST;
+
+    IF the value of rem IS equal to the value of divisor THEN
+        SET the variable rem TO the number 0;
+    END IF;
+
+    IF the value of rem IS equal to the number 0 THEN
+        PROCLAIM the number 1;
+    ELSE
+        PROCLAIM the number 0;
+    END IF;
+END FUNCTION;
+
+LET the variable i BE the number 1;
+
+WHILST the value of i IS less than the number 16 DO
+    LET the variable rem3 BE the value of i;
+    WHILST the value of rem3 IS greater than the number 2 DO
+        SET the variable rem3 TO the value of rem3 minus the number 3;
+    END WHILST;
+
+    LET the variable rem5 BE the value of i;
+    WHILST the value of rem5 IS greater than the number 4 DO
+        SET the variable rem5 TO the value of rem5 minus the number 5;
+    END WHILST;
+
+    IF the value of rem3 IS equal to the number 0 THEN
+        IF the value of rem5 IS equal to the number 0 THEN
+            PROCLAIM the string "FizzBuzz";
+        ELSE
+            PROCLAIM the string "Fizz";
+        END IF;
+    ELSE
+        IF the value of rem5 IS equal to the number 0 THEN
+            PROCLAIM the string "Buzz";
+        ELSE
+            PROCLAIM the value of i;
+        END IF;
+    END IF;
+
+    SET the variable i TO the value of i plus the number 1;
+END WHILST;
+
+TERMINATE the program;

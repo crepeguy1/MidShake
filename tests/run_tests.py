@@ -13,21 +13,27 @@ import time
 # Project root
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS_DIR = os.path.join(PROJECT_ROOT, "tests")
-OUTPUT_DIR = os.path.join(PROJECT_ROOT, "cpp", "output")
+OUTPUT_DIR = os.path.join(PROJECT_ROOT, "build", "output")
 PYTHON_DIR = os.path.join(PROJECT_ROOT, "python")
 RUNTIME_DIR = os.path.join(PROJECT_ROOT, "selfhost", "runtime")
 
 # Add python dir to path
 sys.path.insert(0, PYTHON_DIR)
 
-# Expected outputs for test files (last line of output should match)
+# Expected output fragments for integration tests
 EXPECTED_OUTPUTS = {
+    "test_exception_handling.mish": "caught across a function call\nexecution continued",
+    "test_stdlib_native.mish": "Hello, \nMidShake\nnative stdlib\nrepeat\nrepeat\n3.000000\n7.000000\n42.000000",
+    "test_class_encapsulation.mish": "1.000000",
+    "test_imported_class.mish": "5.000000",
+    "test_selfhost_classes.mish": "7.000000\n3.000000",
     "test_collections.mish": "All tests passed!",
     "test_global_set.mish": "15.000000",
+    "test_bootstrap_scope.mish": "5.000000",
+    "test_function_calls.mish": "Done!",
     "test_if_else.mish": "small",
     "test_recursion.mish": None,  # Just check it compiles and runs
     "test_continue.mish": None,
-    "test_function_calls.mish": None,
     "test_import.mish": None,
     "test_map.mish": None,
     "test_map_global.mish": None,
@@ -37,6 +43,10 @@ EXPECTED_OUTPUTS = {
     "test_simple_call.mish": None,
     "test_startswith.mish": None,
     "test_while_simple.mish": None,
+}
+
+EXPECTED_FAILURES = {
+    "test_exception_uncaught.mish": "Uncaught MidShake exception: uncaught payload",
 }
 
 # Tests that are known to have issues (skip for now)
@@ -97,7 +107,7 @@ def run_test(test_name):
             timeout=10,
             cwd=PROJECT_ROOT
         )
-        return result.returncode, result.stdout
+        return result.returncode, result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return -1, "TIMEOUT (hung)"
 
@@ -108,7 +118,7 @@ def run_unit_tests():
     print()
     total_passed = 0
     total_failed = 0
-    unit_test_files = ["test_lexer.py", "test_parser.py", "test_codegen.py"]
+    unit_test_files = ["test_lexer.py", "test_parser.py", "test_codegen.py", "test_semantic.py", "test_visibility.py", "test_exceptions.py"]
     
     for test_file in unit_test_files:
         test_path = os.path.join(TESTS_DIR, test_file)
@@ -126,11 +136,14 @@ def run_unit_tests():
         
         # Count passes/fails from output
         output = result.stdout + result.stderr
+        failures_before_test = total_failed
         for line in output.split("\n"):
             if "  PASS:" in line:
                 total_passed += 1
             elif "  FAIL:" in line:
                 total_failed += 1
+        if result.returncode != 0 and total_failed == failures_before_test:
+            total_failed += 1
     
     print(f"  Unit tests: {total_passed} passed, {total_failed} failed")
     print()
@@ -191,7 +204,7 @@ def run_tests():
                 failed += 1
                 continue
         
-        print("COMPILED", end="")
+        print("COMPILED |", end=" ")
         
         # Run
         returncode, output = run_test(os.path.splitext(test_file)[0])
@@ -209,24 +222,35 @@ def run_tests():
             continue
         
         if returncode != 0:
+            expected_failure = EXPECTED_FAILURES.get(test_file)
+            if expected_failure and expected_failure in output:
+                print("PASSED (expected uncaught exception)")
+                results.append((test_file, "PASSED", ""))
+                passed += 1
+                continue
             print(f" | RUN FAILED (exit {returncode})")
             results.append((test_file, f"RUN FAILED (exit {returncode})", output))
+            failed += 1
+            continue
+
+        if test_file in EXPECTED_FAILURES:
+            print(" | EXPECTED FAILURE DID NOT OCCUR")
+            results.append((test_file, "EXPECTED FAILURE DID NOT OCCUR", output))
             failed += 1
             continue
         
         # Check expected output
         expected = EXPECTED_OUTPUTS.get(test_file)
-        if expected and output.strip():
-            last_line = output.strip().split("\n")[-1]
+        if expected is not None:
             # Handle float formatting (15 vs 15.000000)
-            if expected in last_line or expected.replace(".000000", "") in last_line:
+            if expected in output or expected.replace(".000000", "") in output:
                 print("PASSED")
                 results.append((test_file, "PASSED", ""))
                 passed += 1
             else:
-                print(f"PASSED (output check: expected '{expected}', got '{last_line}')")
-                results.append((test_file, "PASSED", ""))
-                passed += 1
+                print(f"FAILED (expected '{expected}')")
+                results.append((test_file, "OUTPUT MISMATCH", output))
+                failed += 1
         else:
             print("PASSED")
             results.append((test_file, "PASSED", ""))
